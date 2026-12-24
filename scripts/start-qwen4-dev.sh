@@ -17,6 +17,11 @@
 # 实测 (P40 24G, 2026-12-07, --ple + -lzm on):
 #   显存 23557 MiB | 上下文 131072(q8_0) | tg 55.3 @0ctx / 39.8 @14K / 33.1 @25K
 #   prefill 694 t/s @14K | MTP draft acceptance 0.805, mean len 1.81
+# 2026-12-25 真实流量基准 bench_real_suite.py (10 类任务/chat 模板/temp1.0, 512 tok):
+#   旧配置 greedy n-max3 无 -bs: 63.0~64.9 t/s (acc 0.556, mean_len 2.65)
+#   新配置 probabilistic + -bs + n-max2: 68.1~70.9 t/s (acc 0.703, mean_len 2.40, step 33.8~35.2ms)
+#   n-max 扫描(probabilistic+-bs): n=1 61.8 / n=2 70.9 / n=3 70.2 / n=4 63.1 t/s
+#   p-min 0.25/0.45 无增益; 关 draft backend sampling 无收益; 质量由拒绝采样保证不变
 #   (2026-12-24 b13681 扫描 --spec-draft-n-max: n=1 59/63.9/58.8 -> n=3 72/85/77.9 t/s,
 #    短/8K/24K decode; prefill 不变; n=4/5 只再多 4~7%, 默认 n-max 3)
 #   主机可用 12.5G (lzm off 时只剩 2.3G)
@@ -79,7 +84,8 @@ exec "$L" \
   -ctk q8_0 -ctv q8_0 \
   -b 2048 -ub 512 -t 6 -tb 6 \
   -lm dio \
-  --spec-type draft-mtp --spec-draft-n-max 3 --spec-draft-p-min 0.0 \
+  --spec-type draft-mtp --spec-draft-n-max 2 --spec-draft-p-min 0.0 \
+  --spec-draft-sampling probabilistic --backend-sampling \
   --jinja \
   --api-key YOUR_API_KEY \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0.0

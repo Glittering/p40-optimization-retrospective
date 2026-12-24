@@ -63,8 +63,8 @@
 #M2=/mnt/sdb_disk/llama-models/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
 #  -c 112640 -np 2 --kv-unified \
 
-L=/mnt/sdc_disk/program/llama-b13681/llama-server
-M=/mnt/sdc_disk/llamas/qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+L=/mnt/sdb_disk/program/src/llama.cpp-b13681/build/bin/llama-server
+M=/mnt/sdb_disk/llamas/qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
 M2=/home/zhao/llama-models/Qwen4-35B-A3B-ngram-BF16.gguf
 P=/mnt/sdc_disk/llamas/qwen4/mmproj-F16.gguf
 

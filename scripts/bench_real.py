@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Realistic decode benchmark: normal chat prompts + server default sampling.
-import json, sys, time, urllib.request
+import json, os, sys, time, urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
-KEY = "zscd4717"
+KEY = os.environ.get("LLAMA_API_KEY", "YOUR_API_KEY")
 
 def post(path, payload, timeout=900):
     req = urllib.request.Request(BASE + path, data=json.dumps(payload).encode(),

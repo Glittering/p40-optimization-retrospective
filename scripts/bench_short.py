@@ -4,7 +4,7 @@ import json, sys, time, urllib.request
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 TAG = sys.argv[2] if len(sys.argv) > 2 else "run"
 NREP = int(sys.argv[3]) if len(sys.argv) > 3 else 3
-KEY = "zscd4717"
+KEY = "YOUR_API_KEY"
 def post(path, payload, timeout=600):
     req = urllib.request.Request(BASE + path, data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + KEY})

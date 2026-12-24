@@ -5,7 +5,7 @@ import json, sys, time, urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 TAG = sys.argv[2] if len(sys.argv) > 2 else "long"
-KEY = "zscd4717"
+KEY = "YOUR_API_KEY"
 OUT = int(sys.argv[3]) if len(sys.argv) > 3 else 128
 TARGETS = [int(x) for x in sys.argv[4].split(",")] if len(sys.argv) > 4 else [48000, 100000, 200000]
 

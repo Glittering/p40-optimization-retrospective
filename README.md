@@ -13,7 +13,7 @@
 
 | 内容 | 地址 |
 |---|---|
-| 本复盘项目（**私有仓库**：含内网 IP 与本地 API key，对外公开前请脱敏） | https://github.com/Glittering/p40-optimization-retrospective |
+| 本复盘项目（公开仓库；内网 IP 与本地 API key 已脱敏） | https://github.com/Glittering/p40-optimization-retrospective |
 | llama.cpp 优化分支（fork of `ggml-org/llama.cpp`，基于 `1d113fe07`，3 个提交 / 5 个 CUDA 文件） | https://github.com/Glittering/llama.cpp/tree/p40-pascal-cuda-tuning |
 
 - 拉取优化分支：`git fetch https://github.com/Glittering/llama.cpp.git p40-pascal-cuda-tuning:p40-pascal-cuda-tuning`
@@ -97,7 +97,7 @@ p40-optimization-retrospective/
 
 ---
 
-## 全部改动（5 个文件，101 行新增 / 26 行删除）
+## 全部改动（5 个文件，103 行新增 / 27 行删除）
 
 见 `patches/p40-b13681-tuning.patch`。逐文件说明见 [04-关键技术解析](docs/04-关键技术解析.md)。
 
@@ -125,7 +125,7 @@ p40-optimization-retrospective/
 
 ## 口径与诚实声明
 
-- 所有延迟数字均来自本机（192.168.0.167，P40，驱动 580.x，CUDA 12.0，llama.cpp b13681）实测；不同日期 GPU 温度/主机负载略有差异，绝对值可能漂移 ±1%。
+- 所有延迟数字均来自本机（p40-host，P40，驱动 580.x，CUDA 12.0，llama.cpp b13681）实测；不同日期 GPU 温度/主机负载略有差异，绝对值可能漂移 ±1%。
 - **长上下文 decode 数字偏乐观**：`bench_long.py` 使用重复文本，MTP 草稿接受率为 100%（95/95），真实文本的接受率通常 0.7～0.9；decode 速度会相应低于表中数值。prefill 不受影响。
 - **q8_0 KV 与 f16 KV 不是逐 bit 等价**：q8_0 会引入量化舍入；稀疏路径与稠密路径数学等价但浮点累加顺序不同。实测 8k greedy 前缀一致、needle 答案一致，logprob 有 1e-3～6e-2 nat 级差异。若要求逐 bit 与旧配置一致，请用 f16 KV + `LLAMA_KV_ROWS_DISABLE=1`。
 - 历史记录中部分中间实验（8～12 月初）来自不同模型（Ornith / Flint / Inkling / Cyber-Tiel）与不同版本；本复盘以 **Qwen4 + b13681** 为主线，其他模型只作背景与经验来源，并会明确标注。

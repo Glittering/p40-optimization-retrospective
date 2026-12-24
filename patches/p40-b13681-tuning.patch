@@ -1,5 +1,5 @@
 diff --git a/ggml/src/ggml-cuda/fattn-tile.cuh b/ggml/src/ggml-cuda/fattn-tile.cuh
-index f57d23c..8f811a3 100644
+index f57d23c..6a256af 100644
 --- a/ggml/src/ggml-cuda/fattn-tile.cuh
 +++ b/ggml/src/ggml-cuda/fattn-tile.cuh
 @@ -446,7 +446,7 @@ bool ggml_cuda_flash_attn_ext_tile_shall_use_sparse(const int cc, const ggml_ten
@@ -84,7 +84,17 @@ index f57d23c..8f811a3 100644
                  (Q_tmp, K_h2, V_h2, maskh, ne01, logit_softcap, slope, KQ, KV_tmp,
                  stride_K2, stride_V2, stride_mask, KQ_max, KQ_sum, VKQ, k_VKQ_0, k_VKQ_max, col_Q_0, head_bias, rows);
          }
-@@ -1317,6 +1317,26 @@ static void launch_fattn_tile_switch_ncols2(ggml_backend_cuda_context & ctx, ggm
+@@ -1304,7 +1304,8 @@ static void launch_fattn_tile_switch_ncols2(ggml_backend_cuda_context & ctx, ggm
+     const bool nvidia = GGML_CUDA_CC_IS_NVIDIA(ggml_cuda_info().devices[ggml_cuda_get_device()].cc);
+     const int gqa_limit = nvidia && gqa_ratio <= 4 && DV <= 256 ? 16 : INT_MAX;
+     // a mask with a head dimension is not shared by the Q heads of a K/V head
+-    const bool use_gqa_opt = mask && mask->ne[2] == 1 && max_bias == 0.0f && Q->ne[1] <= gqa_limit && K->ne[1] % FATTN_KQ_STRIDE == 0;
++    const int n_kv_cols = dst->src[5] ? dst->src[5]->ne[0] : K->ne[1];
++    const bool use_gqa_opt = mask && mask->ne[2] == 1 && max_bias == 0.0f && Q->ne[1] <= gqa_limit && n_kv_cols % FATTN_KQ_STRIDE == 0;
+ 
+     if constexpr (DKQ == 64 || DKQ == 128) {
+         if (ggml_flash_attn_ext_bias_is_indexed(dst)) {
+@@ -1317,6 +1318,26 @@ static void launch_fattn_tile_switch_ncols2(ggml_backend_cuda_context & ctx, ggm
          }
      }
  
@@ -112,7 +122,7 @@ index f57d23c..8f811a3 100644
          // This branch is only used for Mistral Small 4 which has a GQA ratio of 32.
          // On AMD, simply use that GQA ratio with 32 columns / block since we always have enough SRAM.
 diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
-index 55f66c4..098bbb4 100644
+index 55f66c4..da95841 100644
 --- a/ggml/src/ggml-cuda/fattn.cu
 +++ b/ggml/src/ggml-cuda/fattn.cu
 @@ -1067,13 +1067,23 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
@@ -129,8 +139,8 @@ index 55f66c4..098bbb4 100644
          memcpy(&logit_softcap, (const float *) KQV->op_params + 2, sizeof(float));
 +        if (!(GGML_CUDA_CC_IS_NVIDIA(cc) && turing_mma_available(cc))) {
 +            // Pascal and older: the tile kernel gathers the listed rows for F16 and Q8_0 K/V
-+            const bool tile_kv =
-+                mask != nullptr && Q->ne[0] == V->ne[0] && (Q->ne[0] == 128 || Q->ne[0] == 256) &&
++            const bool tile_kv = GGML_CUDA_CC_IS_NVIDIA(cc) && mask != nullptr &&
++                Q->ne[0] == K->ne[0] && Q->ne[0] == V->ne[0] && (Q->ne[0] == 128 || Q->ne[0] == 256) &&
 +                logit_softcap == 0.0f && max_bias == 0.0f &&
 +                ((K->type == GGML_TYPE_F16 && V->type == GGML_TYPE_F16) ||
 +                 (K->type == GGML_TYPE_Q8_0 && V->type == GGML_TYPE_Q8_0 &&

@@ -134,7 +134,7 @@
       <span class="chip">HBM2 346 GB/s</span>
       <span class="chip">llama.cpp b13681</span>
       <span class="chip">Qwen4-35B-A3B GSQ-RCO IQ3_XXS</span>
-      <span class="chip">5 文件补丁 · 101+ / 26-</span>
+      <span class="chip">5 文件补丁 · 103+ / 27-</span>
       <span class="chip">数据截至 2026-12-25</span>
     </div>
   </div>
@@ -488,7 +488,7 @@
 
 <!-- ================= 改动清单 ================= -->
 <section id="changes">
-  <h2><span class="num">05</span>改动清单：5 个文件，101+ / 26-</h2>
+  <h2><span class="num">05</span>改动清单：5 个文件，103+ / 27-</h2>
   <p class="lede">全部改动都在 <code>ggml/src/ggml-cuda/</code>，不触碰模型图、量化格式、服务层。补丁见 <code>patches/p40-b13681-tuning.patch</code>。</p>
   <div class="table-wrap">
     <table>
@@ -602,7 +602,7 @@
       <ul style="margin:0;padding-left:18px;font-size:13.5px">
         <li><b>512K 显存余量仅 ~0.5–0.7 GiB</b>：不要再 `-np 2`，不要同时跑视觉大图/重内存任务。</li>
         <li><b>1M 上下文不可行</b>：q8 KV 约 20 GiB，加权重 13 GiB；降到 q4 级 KV 会改质量。</li>
-        <li><b>观测口径</b>：数据来自 192.168.0.167（P40，CUDA 12.0，b13681），截至 2026-12-25 02:00；完整原始记录见 <code>docs/08-附录.md</code> 与 <code>data/*.csv</code>。</li>
+        <li><b>观测口径</b>：数据来自 p40-host（P40，CUDA 12.0，b13681），截至 2026-12-25 02:00；完整原始记录见 <code>docs/08-附录.md</code> 与 <code>data/*.csv</code>。</li>
       </ul>
     </div>
   </div>

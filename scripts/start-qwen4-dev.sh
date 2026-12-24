@@ -81,5 +81,5 @@ exec "$L" \
   -lm dio \
   --spec-type draft-mtp --spec-draft-n-max 3 --spec-draft-p-min 0.0 \
   --jinja \
-  --api-key zscd4717 \
+  --api-key YOUR_API_KEY \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0.0

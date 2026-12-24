@@ -1,0 +1,61 @@
+﻿date,model,llama_version,kv_type,attn_path,stage,ctx_tokens,prefill_tps,prefill_s,decode_tps,draft,note
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,q8_0,dense,deploy,0,,,59.0,,llama-bench tg64
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,q8_0,dense,deploy,32768,,,42.5,,llama-bench tg64
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,q8_0,dense,deploy,65536,,,33.0,,外推
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,q8_0,dense,deploy,131072,,,23.0,,外推
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,f16,dense,deploy,0,,,57.4,,llama-bench tg64
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,f16,dense,deploy,32768,,,51.1,,llama-bench tg64
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,f16,dense,deploy,65536,,,44.5,,llama-bench tg64
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,f16,dense,deploy,131072,,,35.3,,llama-bench tg64
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,q8_0,dense,deploy,51000,,,36.7,,server 实跑
+2026-10-20,Ornith-1.5-35B-A3B IQ4_XS,b11724,f16,dense,deploy,51000,,,45.6,,server 实跑
+2026-12-04,Qwen4-35B-A3B IQ2_XXS,b12977,q8_0,dense,deploy,0,,,9.6,,默认 -lzm auto：Engram 随机读盘
+2026-12-04,Qwen4-35B-A3B IQ2_XXS,b12977,q8_0,dense,deploy,0,,,57.3,, -lzm off
+2026-12-04,Qwen4-35B-A3B IQ3_XXS,b12977,q8_0,dense,deploy,0,,,50.7,,-ngl 41 全层上卡
+2026-12-04,Qwen4-35B-A3B IQ3_XXS,b12977,q8_0,dense,deploy,0,,,28.0,,-ngl 33 部分层 CPU（27~29）
+2026-12-07,Qwen4-35B-A3B IQ4_XS,b12977,q8_0,dense,kv-ab,0,,,55.28,,同进程只改 -ctk/-ctv
+2026-12-07,Qwen4-35B-A3B IQ4_XS,b12977,q8_0,dense,kv-ab,14000,,,39.84,,
+2026-12-07,Qwen4-35B-A3B IQ4_XS,b12977,q8_0,dense,kv-ab,25000,,,33.05,,
+2026-12-07,Qwen4-35B-A3B IQ4_XS,b12977,f16,dense,kv-ab,0,,,54.23,,
+2026-12-07,Qwen4-35B-A3B IQ4_XS,b12977,f16,dense,kv-ab,14000,,,51.45,,
+2026-12-07,Qwen4-35B-A3B IQ4_XS,b12977,f16,dense,kv-ab,25000,,,50.08,,
+2026-12-05,Qwen4-35B-A3B IQ4_XS,b12977,q8_0,dense,context,65536,,,48.0,,显存 21833 MiB；主机剩 2.3G
+2026-12-05,Qwen4-35B-A3B IQ4_XS,b12977,q8_0,dense,context,131072,,,55.0,,显存 23557 MiB；52~58；主机剩 0.7G
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b12977,f16,dense,engine-ab,200,384.9,,61.61,,升级前
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b12977,f16,dense,engine-ab,8000,811.0,,61.35,,
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b12977,f16,dense,engine-ab,24000,638.7,,56.64,,
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,engine-ab,200,475.8,,59.00,,升级后；显存 22459 MiB
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,engine-ab,8000,878.3,,63.90,,
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,engine-ab,24000,652.5,,58.78,,
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,200,,,59.0,,n_max=1
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,8000,,,63.9,,n_max=1
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,24000,,,58.8,,n_max=1
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,200,,,55.6,,n_max=2 冷启动
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,8000,,,77.2,,n_max=2
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,24000,,,69.9,,n_max=2
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,200,,,72.0,,n_max=3（71.4~72.7）acc 0.73~0.75
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,8000,,,85.0,,n_max=3
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,24000,,,77.8,,n_max=3（77.6~77.9）
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,200,,,43.6,,n_max=4 冷启动
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,8000,,,88.3,,n_max=4
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,24000,,,77.8,,n_max=4
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,200,,,40.6,,n_max=5 冷启动
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,8000,,,90.6,,n_max=5
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,mtp-scan,24000,,,81.4,,n_max=5
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,p1-tuning,200,,,91.42,,P1 改动前基线 bench_short 5 reps 均值
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,p1-tuning,200,,,95.19,,P1 4 项改动后 bench_short 5 reps 均值
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,bench-api,200,,,61.00,,bench_api short_200；draft acc 0.577 mean 2.73
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,bench-api,8000,884.8,,90.44,,bench_api mid_8k
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,bench-api,24000,668.9,,83.29,,bench_api long_24k
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,long-baseline,48000,497.8,96.4,74.90,95/95,显存 22601 MiB；-c 248320；bench_long
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,long-baseline,100000,302.5,330.6,59.07,95/95,
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,dense,long-baseline,200000,177.9,1124.2,42.72,95/95,
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,sparse,kvrows,200,,,94.69,,bench_short 5 reps；补丁后
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,kvrows,200,,,94.26,,bench_short 5 reps；q8
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,f16,sparse,kvrows,48000,784.6,61.2,86.65,95/95,-c 248320
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,kvrows,48000,768.1,62.5,86.38,95/95,-c 248320
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,kvrows,100000,687.8,145.4,77.28,95/95,-c 248320
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,kvrows,200000,615.8,324.8,73.39,95/95,-c 248320
+2026-12-24,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,kvrows,480000,527.9,909.2,57.19,95/95,-c 524288；显存 23881 MiB
+2026-12-25,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,eval,48000,,,87.0,,indexer n_batch=4 走 tile kernel（已回退）
+2026-12-25,Qwen4-35B-A3B GSQ-RCO IQ3_XXS,b13681,q8_0,sparse,eval,48000,,,86.2,,indexer vec 一次载 4 head（已回退）

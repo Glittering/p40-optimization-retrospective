@@ -1,0 +1,39 @@
+﻿id,date,model,area,change,hypothesis_or_reason,result,verdict,note
+E01,2026-10-20,Ornith,deploy,ctk/ctv q8_0 -> f16,P40 无 tensor core，q8_0 反量化成本 > 多读一倍显存,server@51K 36.7->45.6 t/s；131K tg 23->35.3,keep,+24%/+53%
+E02,2026-10-20,Ornith,deploy,去掉 --no-mmap,18GB 模型 + 16GB 内存会 swap,启动/换页卡死消除,keep,改用 mmap
+E03,2026-10-20,Ornith,deploy,去掉 --rope-scaling linear,native ctx 262144 不需要缩放,消除误用,keep,
+E04,2026-10-20,Ornith,deploy,-b 1024 -ub 2048 -> -b 2048 -ub 512,ub 被 b 夹住；ub 白占 logits 显存,prefill 更快更省显存,keep,
+E05,2026-10-20,Ornith,deploy,-t 5 -tb 5 -> 6/6,全层 GPU 时线程数无差别,42.53 vs 42.56 中性,keep,
+E06,2026-10-20,Ornith,deploy,不开 draft-mtp（旧版）,投机解码测试,接受率 0.163；56->38 t/s,revert,当时不可用
+E07,2026-10-29,Flint,deploy,b11724 -> b11951,b11724 不认 flint 架构,可加载,keep,
+E08,2026-12-04,Qwen4,deploy,b12858 -> b12977,b12858 不认 qwen4 pre-tokenizer,可加载,keep,
+E09,2026-12-04,Qwen4,deploy,-lzm auto -> off（后来 on + --ple）,默认 lazy 让 Engram 每 token 随机读机械盘,9.6 -> 57.3 t/s（6x）,keep,后来改为 --ple + -lzm on 省 11G 主机内存
+E10,2026-12-04,Qwen4,deploy,-ngl 33 -> 41/999,Engram 不占显存，少给层会 CPU 卸载,27-29 -> 50.7 t/s,keep,少一层腰斩
+E11,2026-12-04,Qwen4,deploy,IQ2_XXS 做主力 -> IQ3_XXS/IQ4_XS,质量测试,IQ2 复杂题 8000 token 不收敛正文为空；IQ3 4616 token 正确,reject,质量红线
+E12,2026-12-04,Qwen4,deploy,Q4_K_M,32.77GB 跑不动,ngl 38 + 主机内存不够；mmap prefill 0.32 t/s,reject,删除
+E13,2026-12-07,Qwen4,deploy,q8_0 KV -> f16 KV（稠密路径）,14K/25K decode 慢 29%/51%,51.45 vs 39.84；50.08 vs 33.05,keep,2026-12-24 稀疏路径后推翻
+E14,2026-12-07,Qwen4,deploy,--ple + -lzm on,省 11GB 主机内存,decode 代价 0.3-0.7ms/step（1-2%）,keep,
+E15,2026-12-24,Qwen4,engine,b12977 -> b13681,新版本融合/性能,prefill +24/+8/+2%；decode -4/+4/+4%,keep,显存 -1GiB；日志出现 kv_rows not supported
+E16,2026-12-24,Qwen4,mpt,--spec-draft-n-max 1..5 扫描,找最优草稿长度,n=3 定为默认（短 72/8K 85/24K 77.8）,keep,真实文本接受率 0.7-0.8 时 n=3 稳健
+E17,2026-12-24,Qwen4,p1,MoE 行/块任务重映射 + rpb 2->4,blocks_per_row_x<ngroups 时一半 lane 空转,+2~3 t/s,keep,P1 最大单项
+E18,2026-12-24,Qwen4,p1,Pascal dense 参数（rpb/nwarps）,复用 y / 减少 warp 规约,+0.8~1 t/s,keep,
+E19,2026-12-24,Qwen4,p1,mmvf max_block_size 256->128,减少 8-warp 共享内存规约,+0.2 t/s,keep,
+E20,2026-12-24,Qwen4,p1,Pascal 启用 CUDA graph,cc<VOLTA -> cc<DP4A,+0.5 t/s；graph 复用 400+,keep,
+E21,2026-12-24,Qwen4,p1,Pascal 放开 should_fuse_mul_mat_vec_q,尝试新融合,-4%,revert,
+E22,2026-12-24,Qwen4,p1,rms_norm convert_scratch 融合,减少 quantize,零命中（producer 不是 rms_norm）,reject,
+E23,2026-12-24,Qwen4,p1,Q8_0 dense ncols2..8 rpb 2->1,尝试降低寄存器,93.11 vs 93.32,revert,
+E24,2026-12-24,Qwen4,p1,Q8_0 dense ncols2..8 nwarps=2,尝试更多并行,92.51 vs 93.32,revert,
+E25,2026-12-24,Qwen4,p1,Pascal dense 非 Q8_0 全 rpb=4,统一 rpb=4,92.65 vs 94.17（-1.5）,revert,寄存器/occupancy
+E26,2026-12-24,Qwen4,p1,Q6_K ncols=1 nwarps=2 / rpb=4,尝试,95.47/95.41 vs 95.57/95.53,revert,已近带宽上限
+E27,2026-12-24,Qwen4,p1,MoE 新映射 #pragma unroll 2,尝试展开,94.47 vs 94.97,revert,
+E28,2026-12-24,Qwen4,p1,MoE 运行期双路径,兼容两种情况,92.68 vs 94.99（-2.3）,revert,寄存器压力
+E29,2026-12-24,Qwen4,p1,Pascal 启用 MMVQ group,尝试融合,95.50 vs 95.57 中性,revert,需改 arch stub 不值得
+E30,2026-12-24,Qwen4,p2,GDN cols_per_warp=2,尝试,93.84 vs 95.4（-1.4）,revert,
+E31,2026-12-24,Qwen4,p2,GDN num_warps=8,尝试,超 launch_bounds 崩溃,revert,
+E32,2026-12-24,Qwen4,p2,MoE k-block 两路显式展开,尝试,93.05 vs 95.4（-2.5）,revert,
+E33,2026-12-24,Qwen4,longctx,Pascal kv_rows tile 支持（fattn.cu + fattn-tile.cuh）,QSA 稀疏路径被 dense mask 回退,48k 497.8->768.1/86.4（q8）；200k 177.9->615.8/73.4,keep,核心改动
+E34,2026-12-24,Qwen4,longctx,q8_0 KV + -c 524288,稀疏路径下反量化被常数化,短 -0.5%；48k -2%/-0.3%；上下文 2.11x,keep,旧“q8 慢 29-51%”结论作废
+E35,2026-12-25,Qwen4,indexer,indexer n_batch=4 走 tile kernel,4 token 共享一次 K 读,48k 87.0 vs 86.4（噪声）；短 -0.6%,revert,48k 的 K 被 L2 缓存；480k 未测（B5）
+E36,2026-12-25,Qwen4,indexer,indexer vec 一次载入 4 head,减少 barrier,48k 86.2 无变化,revert,94 regs/thread 限制
+E37,2026-12-25,Qwen4,eval,producer 侧融合 q8_1（评估未做）,545 quantize/步 1.46ms + ~1ms gap,估算 +5~6%（短）,todo,未来方向 A
+E38,2026-12-25,Qwen4,eval,去掉 gather_pooled 拷贝（评估未做）,k_get_rows 0.83ms@48k 随 n 线性,估算 480k +10~12%,todo,未来方向 B1

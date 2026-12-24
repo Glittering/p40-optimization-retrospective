@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tesla P40 优化复盘 · Qwen4 / llama.cpp b13681</title>
+<style>
+  :root{
+    --bg:#f6f4ee; --panel:#fffdf8; --ink:#1b2430; --muted:#5f6b7a; --line:#e4dfd4;
+    --teal:#0f766e; --teal-soft:#e3f2ef; --amber:#b45309; --amber-soft:#fdf1e0;
+    --red:#b91c1c; --red-soft:#fdecec; --slate:#94a3b8; --good:#15803d;
+    --old:#8a97a8; --new:#0f766e;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.65;font-size:15px;-webkit-font-smoothing:antialiased}
+  .hero{background:radial-gradient(1200px 500px at 10% -10%,#26435f 0%,#101d2c 55%,#0b141f 100%);
+    color:#f4efe4;padding:46px 24px 38px}
+  .hero-inner{max-width:1060px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#9fc3c0;margin-bottom:10px}
+  .hero h1{margin:0 0 10px;font-size:34px;line-height:1.25;font-weight:700;letter-spacing:.01em}
+  .hero p.sub{margin:0 0 18px;color:#c8d2dc;max-width:820px;font-size:14.5px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12px;padding:4px 10px;border:1px solid rgba(255,255,255,.22);border-radius:999px;color:#dfe7ee;background:rgba(255,255,255,.05)}
+  nav.toc{position:sticky;top:0;z-index:20;background:rgba(246,244,238,.94);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line)}
+  .toc-inner{max-width:1060px;margin:0 auto;padding:10px 24px;display:flex;gap:16px;flex-wrap:wrap;font-size:13px}
+  .toc a{color:var(--muted);text-decoration:none;padding:2px 0;border-bottom:2px solid transparent}
+  .toc a:hover{color:var(--teal);border-bottom-color:var(--teal)}
+  main{max-width:1060px;margin:0 auto;padding:28px 24px 60px}
+  section{margin:34px 0 0}
+  h2{font-size:22px;margin:0 0 6px;letter-spacing:.01em}
+  h2 .num{color:var(--teal);font-family:ui-monospace,Consolas,monospace;font-size:14px;margin-right:8px;vertical-align:2px}
+  .lede{color:var(--muted);margin:0 0 16px;font-size:14px;max-width:860px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;
+    box-shadow:0 1px 0 rgba(27,36,48,.03)}
+  .grid{display:grid;gap:12px}
+  .stats{grid-template-columns:repeat(6,1fr)}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px}
+  .stat .v{font-size:24px;font-weight:750;letter-spacing:-.01em;line-height:1.2;color:var(--teal)}
+  .stat .v.amber{color:var(--amber)}
+  .stat .k{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.35}
+  .stat .s{font-size:11px;color:#8a97a8;margin-top:2px}
+  .two{grid-template-columns:1fr 1fr}
+  .three{grid-template-columns:repeat(3,1fr)}
+  .callout{border-left:4px solid var(--teal);background:var(--teal-soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;font-size:14px}
+  .callout.warn{border-left-color:var(--amber);background:var(--amber-soft)}
+  .callout.bad{border-left-color:var(--red);background:var(--red-soft)}
+  .callout b{font-weight:650}
+  .timeline{position:relative;margin-top:10px;padding-left:22px}
+  .timeline:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .tl{position:relative;margin:0 0 14px;padding:0 0 0 8px}
+  .tl:before{content:"";position:absolute;left:-20px;top:7px;width:10px;height:10px;border-radius:50%;
+    background:var(--panel);border:2px solid var(--teal)}
+  .tl.core:before{background:var(--teal)}
+  .tl .when{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--muted)}
+  .tl .what{font-weight:650;font-size:14.5px;margin:1px 0 2px}
+  .tl .desc{font-size:13.5px;color:#3c4a59}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;
+    background:var(--teal-soft);color:var(--teal);font-weight:600;white-space:nowrap}
+  .tag.amber{background:var(--amber-soft);color:var(--amber)}
+  .tag.red{background:var(--red-soft);color:var(--red)}
+  .tag.gray{background:#eef0f3;color:#5f6b7a}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eee9df;vertical-align:top}
+  th{background:#f2efe7;font-weight:650;font-size:12px;color:#44505e;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td b{color:var(--teal)}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .chart-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px}
+  .chart-card h3{margin:0 0 2px;font-size:15px}
+  .chart-card .hint{font-size:12px;color:var(--muted);margin:0 0 4px}
+  .chart-card svg{width:100%;height:auto;display:block}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:2px 4px 2px}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:3px;margin-right:5px}
+  .legend i.dash{border-top-style:dashed}
+  .flow{display:grid;grid-template-columns:1.05fr .9fr 1.3fr;gap:12px;align-items:stretch}
+  .flow-box{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;font-size:12.5px}
+  .flow-box h4{margin:0 0 6px;font-size:13.5px}
+  .flow-box ul{margin:0;padding-left:16px}
+  .flow-box li{margin:2px 0}
+  .gate{border-color:#c9b98f;background:#fdf8ec}
+  .sparse{border-color:#8fc7bd;background:#eef8f5}
+  .dense{border-color:#e3b1b1;background:#fdf1f1}
+  .outcomes{display:grid;grid-template-rows:1fr 1fr;gap:10px}
+  .arrow{font-size:12px;color:var(--muted);margin:2px 0 6px}
+  .code{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:11.5px;background:#f0ece3;
+    padding:1px 5px;border-radius:4px;white-space:nowrap}
+  .verdict{color:var(--bad);font-weight:650}
+  .ok{color:var(--good);font-weight:650}
+  .chips-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+  .fail{font-size:12px;padding:4px 9px;border-radius:8px;background:#f3f0e9;border:1px solid var(--line);color:#4b5765}
+  .lesson-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .lesson h3{margin:0 0 6px;font-size:15px}
+  .lesson ul{margin:0;padding-left:18px;font-size:13.5px}
+  .lesson li{margin:4px 0}
+  .future td:first-child{font-weight:700;color:var(--teal);text-align:center;width:44px}
+  .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;font-weight:600}
+  .pill.g{background:#e3f2ef;color:#0f766e}.pill.a{background:#fdf1e0;color:#b45309}.pill.r{background:#fdecec;color:#b91c1c}.pill.k{background:#eef0f3;color:#4b5563}
+  .proj{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  .proj .p{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .proj .p .t{font-size:12px;color:var(--muted)}
+  .proj .p .n{font-size:19px;font-weight:750;color:var(--teal);margin-top:2px}
+  .proj .p .d{font-size:12px;color:var(--muted)}
+  footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 24px 40px;color:var(--muted);font-size:12.5px}
+  footer .inner{max-width:1060px;margin:0 auto}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#efeae0;padding:1px 4px;border-radius:3px}
+  @media(max-width:900px){
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .two,.three,.charts,.lesson-grid,.flow{grid-template-columns:1fr}
+    .outcomes{grid-template-rows:none}
+    .proj{grid-template-columns:1fr}
+    .hero h1{font-size:27px}
+  }
+  @media(max-width:520px){.stats{grid-template-columns:1fr 1fr}}
+  @media print{nav.toc{display:none}.hero{background:#12202f !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="kicker">Retrospective · 2026-10 ～ 2026-12</div>
+    <h1>Tesla P40 推理优化复盘<br>从执行层调优到打通 QSA 稀疏路径</h1>
+    <p class="sub">24GB Pascal 卡上跑 Qwen4-35B-A3B（约 57B，含 Engram）与 llama.cpp b13681：不改量化、不增显存、质量零变化。
+    记录全过程、全部实测对比、失败实验、反思与剩余方向。</p>
+    <div class="chips">
+      <span class="chip">Tesla P40 24GB · sm_61</span>
+      <span class="chip">无 Tensor Core · FP16 1/64</span>
+      <span class="chip">HBM2 346 GB/s</span>
+      <span class="chip">llama.cpp b13681</span>
+      <span class="chip">Qwen4-35B-A3B GSQ-RCO IQ3_XXS</span>
+      <span class="chip">5 文件补丁 · 101+ / 26-</span>
+      <span class="chip">数据截至 2026-12-25</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="toc-inner">
+    <a href="#summary">总览</a><a href="#timeline">时间线</a><a href="#perf">效果对比</a>
+    <a href="#rootcause">根因</a><a href="#changes">改动清单</a><a href="#lessons">反思</a>
+    <a href="#future">未来方向</a><a href="#caveats">口径声明</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- ================= 总览 ================= -->
+<section id="summary">
+  <h2><span class="num">01</span>一分钟结论</h2>
+  <p class="lede">两件决定性的事：<b>执行层调优 +4.1%</b>（短上下文），以及<b>为 Pascal 打通 <code>kv_rows</code> 行列表</b>——后者让 QSA 稀疏注意力生效，长上下文提速最高 +246%，并把 q8_0 KV 从“慢 30–50%”变成“几乎零代价”，上下文从 248K 翻倍到 512K。</p>
+
+  <div class="grid stats">
+    <div class="stat"><div class="v">+4.1%</div><div class="k">短上下文 decode</div><div class="s">91.42 → 95.19 t/s</div></div>
+    <div class="stat"><div class="v">+54%</div><div class="k">48k prefill</div><div class="s">497.8 → 768.1 t/s（q8）</div></div>
+    <div class="stat"><div class="v">+246%</div><div class="k">200k prefill</div><div class="s">177.9 → 615.8 t/s</div></div>
+    <div class="stat"><div class="v">+72%</div><div class="k">200k decode</div><div class="s">42.72 → 73.39 t/s</div></div>
+    <div class="stat"><div class="v">2.11×</div><div class="k">可用上下文</div><div class="s">248K(f16) → 512K(q8_0)</div></div>
+    <div class="stat"><div class="v amber">-0.5%</div><div class="k">q8_0 KV 速度代价</div><div class="s">短上下文 94.69 → 94.26 t/s</div></div>
+  </div>
+
+  <div class="grid two" style="margin-top:12px">
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px">① 执行层调优（+4.1%，所有上下文中生效）</h3>
+      <p style="margin:0;font-size:13.5px;color:#3c4a59">
+        nsys 证明 P40 的 decode 不是算力/带宽受限，而是 <b>2400 个小 kernel / 轮 + 发射延迟</b>。
+        四项改动：MoE 内核任务重映射（消除 K=512 时 50% lane 空转）、dense matvec 分块调参、
+        BF16 matvec 块上限、Pascal 启用 CUDA graph。20+ 项尝试失败并回退（见台账）。
+      </p>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px">② 打通 <code>kv_rows</code>（长上下文 +15%～+246%）</h3>
+      <p style="margin:0;font-size:13.5px;color:#3c4a59">
+        Qwen4 有 10 层 QSA 稀疏注意力，靠 <code>fused_kv_rows</code> 融合探测启用。原版 CUDA 只在 Turing+ 支持
+        <code>kv_rows</code>，Pascal 探测失败后<b>静默退回 dense mask</b>：注意力每 token 扫整条 cache，prefill O(n²)。
+        在 tile kernel 打开 <code>use_kv_rows</code> 派发后，QSA 只读 2304 个 cell；q8 的反量化也被常数化。
+      </p>
+    </div>
+  </div>
+
+  <div class="callout warn" style="margin-top:12px">
+    <b>最值得记住的反转：</b>2026-12-07 曾干净地 A/B 出“q8_0 KV 长上下文慢 29–51%，必须 f16 KV”并写进文档；
+    12-24 打通稀疏路径后重测，q8 与 f16 几乎相同（48k：prefill -2%、decode -0.3%），于是反手切到 q8_0 KV 并把上下文开到 512K。
+    <b>同一硬件、同一参数，结论因代码路径而反转</b>——结论必须带前提，引擎升级/路径修复后要重测旧结论。
+  </div>
+</section>
+
+<!-- ================= 时间线 ================= -->
+<section id="timeline">
+  <h2><span class="num">02</span>时间线：优化历程</h2>
+  <p class="lede">完整叙述见 <code>docs/03-优化历程.md</code>。这里只列关键节点与数字。</p>
+  <div class="timeline">
+    <div class="tl">
+      <div class="when">2026-10-20 · Ornith（b11724）</div>
+      <div class="what">部署层四条结论 <span class="tag">+24% @51K</span></div>
+      <div class="desc">q8_0 KV → <b>f16 KV</b>（P40 无 TC，反量化代价大于多读一倍显存）、去掉 <code>--no-mmap</code>（16GB 主机装 18GB 模型会 swap）、去掉误用的 rope-scaling、<code>-b 2048 -ub 512</code>。同时确认 P40 的 GPU-Util 97% 只是“有 kernel 在跑”，decode 带宽占用仅 22–27%。</div>
+    </div>
+    <div class="tl">
+      <div class="when">2026-10-29 ～ 11-30 · 多模型适配</div>
+      <div class="what">版本、内存、量化内核才是第一瓶颈</div>
+      <div class="desc">Flint 需 b11951、Inkling 需 b12648/b12858；<code>--cache-ram</code> 默认 8GiB 属正常行为；TQ1_0 没有 CUDA MMQ loader（prefill 36.75 vs 207 t/s）；散热实测：89°C 降频损失 8–13%。</div>
+    </div>
+    <div class="tl">
+      <div class="when">2026-12-04 ～ 12-08 · Qwen4 上线</div>
+      <div class="what">-lzm 6× 提速；量化定档；q8 vs f16 稠密 A/B <span class="tag amber">后被打脸</span></div>
+      <div class="desc">默认 <code>-lzm auto</code> 让 20B Engram 每 token 随机读机械盘：<b>tg 9.6 → 57.3 t/s</b>（关 lazy）；Engram 不占显存、<code>-ngl 999</code> 必须给满；IQ2 复杂题不收敛，主力定 IQ3/IQ4；128K 是 q8 上限。12-07 同进程只改 KV：14K/25K q8 慢 29%/51%，于是定 f16 KV（当时 -c 102400；后来才逐步开到 248K）。</div>
+    </div>
+    <div class="tl">
+      <div class="when">2026-12-24 上午 · b12977 → b13681</div>
+      <div class="what">prefill +24%/+8%/+2%；MTP 扫描定 n=3 <span class="tag">日志埋雷</span></div>
+      <div class="desc">升级后 prefill 提升、显存 -1GiB；日志出现 <code>Flash Attention over K/V rows ... not supported, set to disabled</code>，当时判为“无害”。<code>--spec-draft-n-max</code> 1～5 扫描：n=3 给出短/8K/24K = 72/85/78 t/s；真实文本接受率 0.7–0.8 时过深会回滚。</div>
+    </div>
+    <div class="tl">
+      <div class="when">2026-12-24 下午 · P0/P1/P2</div>
+      <div class="what">剖面 → 执行层调优 95.19 t/s <span class="tag">+4.1%</span></div>
+      <div class="desc">P0：2400 kernel/轮，GPU busy 88%，带宽 22–25% → 延迟受限。P1 四项改动（MoE 重映射+rpb4、dense 参数、mmvf 128、CUDA graph）：91.42 → 95.19 t/s（稳态 95.4–95.5）。P2：545 次 quantize_q8_1/步（1.46ms）+ 发射间隔，估算 producer 融合 +5–6%。</div>
+    </div>
+    <div class="tl core">
+      <div class="when">2026-12-24 晚 · 长上下文基线</div>
+      <div class="what">断崖：48k 497.8 / 74.9 → 200k 177.9 / 42.7 <span class="tag red">问题浮现</span></div>
+      <div class="desc">dense QSA 回退路径下，200k prefill 要 18.7 分钟、decode 跌到 42.7 t/s。用户提出：① 让速度不随上下文严重下降；② 让 q8 KV 几乎没有速度影响，以便开超长上下文。</div>
+    </div>
+    <div class="tl core">
+      <div class="when">2026-12-24 深夜 · kv_rows 修复</div>
+      <div class="what">只改 2 个 CUDA 文件：fattn.cu + fattn-tile.cuh <span class="tag">+15%～+246%</span></div>
+      <div class="desc">根因：Pascal 上 <code>FLASH_ATTN_KV_ROWS</code> 探测失败 → <code>fused_kv_rows=false</code> → <code>sel_group()=0</code> → 10 层 QSA 退回 dense mask。补丁放行 Pascal TILE 的 kv_rows 并补齐模板/派发；正确性用 <code>LLAMA_KV_ROWS_DISABLE=1</code> 对照 + 8k/48k needle（7391）+ greedy/logprob 验证。结果：48k f16 784.6/86.65，q8 768.1/86.38；200k q8 615.8/73.39；480k 527.9/57.19。切 q8_0 KV + <code>-c 524288</code>（显存 23881 MiB，余 695）。</div>
+    </div>
+    <div class="tl">
+      <div class="when">2026-12-25 凌晨 · 评估与止损</div>
+      <div class="what">剩余上限约 +25%，决定停手 <span class="tag gray">不再深入</span></div>
+      <div class="desc">48k 单步 47ms：权重 matvec+MoE 20ms 固定；indexer 1.39ms、top-k 0.70ms、gather 0.83ms 随 n 线性，480k 合计约 28ms/step（6.9ms/token）与实测吻合。试了 2 个 indexer 小改（MTP tile、4-head 一次载入）无效并回退。再挖需大改 indexer/gather，且 512K 已到显存上限。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 效果对比 ================= -->
+<section id="perf">
+  <h2><span class="num">03</span>效果对比</h2>
+  <p class="lede">口径：<code>cache_prompt=false</code>，<code>out=128</code>，温度 0，MTP draft 95/95 接受（重复文本，decode 偏乐观）；短上下文为 <code>bench_short</code> 5 reps 均值。</p>
+
+  <div class="charts">
+    <div class="chart-card">
+      <h3>decode 速度 vs 上下文长度</h3>
+      <p class="hint">单位 t/s；旧 = f16 + dense QSA（最终调优版），新 = q8_0 + 稀疏 QSA。</p>
+      <svg viewBox="0 0 360 230" role="img" aria-label="decode 速度随上下文变化折线图">
+        <g stroke="#e7e2d8" stroke-width="1">
+          <line x1="42" y1="32" x2="348" y2="32"/>
+          <line x1="42" y1="60" x2="348" y2="60"/>
+          <line x1="42" y1="88" x2="348" y2="88"/>
+          <line x1="42" y1="116" x2="348" y2="116"/>
+          <line x1="42" y1="144" x2="348" y2="144"/>
+          <line x1="42" y1="172" x2="348" y2="172"/>
+        </g>
+        <line x1="42" y1="186" x2="348" y2="186" stroke="#b9b3a8"/>
+        <g font-size="9" fill="#7a8694" text-anchor="end">
+          <text x="36" y="35">90</text><text x="36" y="63">80</text><text x="36" y="91">70</text>
+          <text x="36" y="119">60</text><text x="36" y="147">50</text><text x="36" y="175">40</text>
+        </g>
+        <g font-size="10" fill="#5f6b7a" text-anchor="middle">
+          <text x="70" y="202">48k</text><text x="160" y="202">100k</text>
+          <text x="250" y="202">200k</text><text x="330" y="202">480k</text>
+        </g>
+        <polyline fill="none" stroke="#8a97a8" stroke-width="2.4" stroke-dasharray="5 4"
+          points="70,74.3 160,118.6 250,164.4"/>
+        <g fill="#fffdf8" stroke="#8a97a8" stroke-width="2">
+          <circle cx="70" cy="74.3" r="3.4"/><circle cx="160" cy="118.6" r="3.4"/><circle cx="250" cy="164.4" r="3.4"/>
+        </g>
+        <polyline fill="none" stroke="#0f766e" stroke-width="2.8"
+          points="70,42.1 160,67.6 250,78.5 330,123.9"/>
+        <g fill="#fffdf8" stroke="#0f766e" stroke-width="2.2">
+          <circle cx="70" cy="42.1" r="3.6"/><circle cx="160" cy="67.6" r="3.6"/>
+          <circle cx="250" cy="78.5" r="3.6"/><circle cx="330" cy="123.9" r="3.6"/>
+        </g>
+        <g font-size="9.5" font-weight="600">
+          <text x="78" y="46" fill="#0f766e">86.4</text>
+          <text x="78" y="78" fill="#6b7888">74.9</text>
+          <text x="168" y="71" fill="#0f766e">77.3</text>
+          <text x="168" y="130" fill="#6b7888">59.1</text>
+          <text x="258" y="82" fill="#0f766e">73.4</text>
+          <text x="258" y="176" fill="#6b7888">42.7</text>
+          <text x="322" y="127" fill="#0f766e" text-anchor="end">57.2</text>
+        </g>
+      </svg>
+      <div class="legend">
+        <span><i class="dash" style="border-color:#8a97a8"></i>旧：f16 + dense QSA</span>
+        <span><i style="border-color:#0f766e"></i>新：q8_0 + 稀疏 QSA</span>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <h3>prefill 速度 vs 上下文长度</h3>
+      <p class="hint">单位 t/s；200k 冷 prefill 从 18.7 分钟降到 5.4 分钟。</p>
+      <svg viewBox="0 0 360 230" role="img" aria-label="prefill 速度随上下文变化折线图">
+        <g stroke="#e7e2d8" stroke-width="1">
+          <line x1="42" y1="43.8" x2="348" y2="43.8"/>
+          <line x1="42" y1="69.7" x2="348" y2="69.7"/>
+          <line x1="42" y1="95.5" x2="348" y2="95.5"/>
+          <line x1="42" y1="121.4" x2="348" y2="121.4"/>
+          <line x1="42" y1="147.2" x2="348" y2="147.2"/>
+          <line x1="42" y1="173.1" x2="348" y2="173.1"/>
+        </g>
+        <line x1="42" y1="186" x2="348" y2="186" stroke="#b9b3a8"/>
+        <g font-size="9" fill="#7a8694" text-anchor="end">
+          <text x="36" y="47">700</text><text x="36" y="73">600</text><text x="36" y="99">500</text>
+          <text x="36" y="124">400</text><text x="36" y="150">300</text><text x="36" y="176">200</text>
+        </g>
+        <g font-size="10" fill="#5f6b7a" text-anchor="middle">
+          <text x="70" y="202">48k</text><text x="160" y="202">100k</text>
+          <text x="250" y="202">200k</text><text x="330" y="202">480k</text>
+        </g>
+        <polyline fill="none" stroke="#8a97a8" stroke-width="2.4" stroke-dasharray="5 4"
+          points="70,96.1 160,146.6 250,178.8"/>
+        <g fill="#fffdf8" stroke="#8a97a8" stroke-width="2">
+          <circle cx="70" cy="96.1" r="3.4"/><circle cx="160" cy="146.6" r="3.4"/><circle cx="250" cy="178.8" r="3.4"/>
+        </g>
+        <polyline fill="none" stroke="#0f766e" stroke-width="2.8"
+          points="70,26.3 160,47.0 250,65.6 330,88.3"/>
+        <g fill="#fffdf8" stroke="#0f766e" stroke-width="2.2">
+          <circle cx="70" cy="26.3" r="3.6"/><circle cx="160" cy="47.0" r="3.6"/>
+          <circle cx="250" cy="65.6" r="3.6"/><circle cx="330" cy="88.3" r="3.6"/>
+        </g>
+        <g font-size="9.5" font-weight="600">
+          <text x="78" y="29" fill="#0f766e">768</text>
+          <text x="78" y="107" fill="#6b7888">498</text>
+          <text x="168" y="51" fill="#0f766e">688</text>
+          <text x="168" y="158" fill="#6b7888">303</text>
+          <text x="258" y="69" fill="#0f766e">616</text>
+          <text x="258" y="181" fill="#6b7888">178</text>
+          <text x="322" y="92" fill="#0f766e" text-anchor="end">528</text>
+        </g>
+      </svg>
+      <div class="legend">
+        <span><i class="dash" style="border-color:#8a97a8"></i>旧：f16 + dense QSA</span>
+        <span><i style="border-color:#0f766e"></i>新：q8_0 + 稀疏 QSA</span>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin:22px 0 8px;font-size:16px">总表（Qwen4，b13681，固定输出 128）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>场景</th><th class="num">旧：f16 + dense</th><th class="num">新：f16 + 稀疏</th>
+        <th class="num">新：q8_0 + 稀疏（当前）</th><th class="num">变化（q8 vs 旧）</th>
+      </tr></thead>
+      <tbody>
+        <tr><td>短上下文 decode（5 reps）</td><td class="num">95.19 t/s</td><td class="num">94.69 t/s</td><td class="num"><b>94.26 t/s</b></td><td class="num">-1.0%（q8 相对 f16 -0.5%）</td></tr>
+        <tr><td>48k prefill</td><td class="num">497.8 t/s（96.4s）</td><td class="num"><b>784.6 t/s</b>（61.2s）</td><td class="num"><b>768.1 t/s</b>（62.5s）</td><td class="num"><b>+54%</b></td></tr>
+        <tr><td>48k decode</td><td class="num">74.90 t/s</td><td class="num"><b>86.65 t/s</b></td><td class="num"><b>86.38 t/s</b></td><td class="num"><b>+15%</b></td></tr>
+        <tr><td>100k prefill</td><td class="num">302.5 t/s（330.6s）</td><td class="num">—</td><td class="num"><b>687.8 t/s</b>（145.4s）</td><td class="num"><b>+127%</b></td></tr>
+        <tr><td>100k decode</td><td class="num">59.07 t/s</td><td class="num">—</td><td class="num"><b>77.28 t/s</b></td><td class="num"><b>+31%</b></td></tr>
+        <tr><td>200k prefill</td><td class="num">177.9 t/s（1124.2s）</td><td class="num">—</td><td class="num"><b>615.8 t/s</b>（324.8s）</td><td class="num"><b>+246%</b></td></tr>
+        <tr><td>200k decode</td><td class="num">42.72 t/s</td><td class="num">—</td><td class="num"><b>73.39 t/s</b></td><td class="num"><b>+72%</b></td></tr>
+        <tr><td>480k prefill / decode</td><td class="num">—（旧上限 248k）</td><td class="num">—</td><td class="num"><b>527.9 / 57.19 t/s</b></td><td class="num">新能力（prefill 909s）</td></tr>
+        <tr><td>可用上下文</td><td class="num">248,320（f16）</td><td class="num">248,320（f16）</td><td class="num"><b>524,288（q8_0）</b></td><td class="num"><b>2.11×</b></td></tr>
+        <tr><td>显存</td><td class="num">≈22,601 MiB</td><td class="num">≈22,217 MiB</td><td class="num">23,881 / 24,576 MiB</td><td class="num">余 ≈695 MiB</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid two" style="margin-top:14px">
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px">随上下文的衰减（decode 保留率）</h3>
+      <div class="table-wrap" style="border:none">
+        <table style="min-width:0">
+          <thead><tr><th>长度</th><th class="num">旧 decode</th><th class="num">旧保留率</th><th class="num">新 q8</th><th class="num">新保留率</th></tr></thead>
+          <tbody>
+            <tr><td>48k</td><td class="num">74.90</td><td class="num">78.7%</td><td class="num">86.38</td><td class="num">91.6%</td></tr>
+            <tr><td>100k</td><td class="num">59.07</td><td class="num">62.0%</td><td class="num">77.28</td><td class="num">82.0%</td></tr>
+            <tr><td>200k</td><td class="num">42.72</td><td class="num">44.9%</td><td class="num">73.39</td><td class="num">77.9%</td></tr>
+            <tr><td>480k</td><td class="num">—</td><td class="num">—</td><td class="num">57.19</td><td class="num">60.7%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">基准为各自短上下文（旧 95.19，新 94.26）。曲线从“断崖”变“缓坡”。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px">短上下文：执行层调优的 +4.1%</h3>
+      <div class="table-wrap" style="border:none">
+        <table style="min-width:0">
+          <thead><tr><th>改动</th><th class="num">收益</th></tr></thead>
+          <tbody>
+            <tr><td>MoE 行/块任务重映射 + rpb 2→4</td><td class="num">+2～3 t/s</td></tr>
+            <tr><td>dense matvec 参数（rpb / nwarps）</td><td class="num">+0.8～1 t/s</td></tr>
+            <tr><td>Pascal CUDA graph</td><td class="num">+0.5 t/s</td></tr>
+            <tr><td>BF16 matvec max_block_size 128</td><td class="num">+0.2 t/s</td></tr>
+            <tr><td><b>合计（基线 91.42 → 95.19）</b></td><td class="num"><b>+4.1%</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">各项测于不同基线，非严格可加。稳态 rep1–4：91.66–91.69 → 95.39–95.52。</p>
+    </div>
+  </div>
+
+  <h3 style="margin:22px 0 8px;font-size:16px">MTP 草稿长度扫描（f16，bench_long 同款重复文本）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="num">--spec-draft-n-max</th><th class="num">短上下文</th><th class="num">8K</th><th class="num">24K</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td class="num">59.0</td><td class="num">63.9</td><td class="num">58.8</td><td>无投机</td></tr>
+        <tr><td class="num">2</td><td class="num">55.6（冷）</td><td class="num">77.2</td><td class="num">69.9</td><td></td></tr>
+        <tr><td class="num"><b>3（当前）</b></td><td class="num"><b>71.4～72.7</b></td><td class="num"><b>85.0</b></td><td class="num"><b>77.6～77.9</b></td><td>短文案接受率 0.73–0.75；真实文本 0.7–0.8 最优区间</td></tr>
+        <tr><td class="num">4</td><td class="num">43.6（冷）</td><td class="num">88.3</td><td class="num">77.8</td><td>每多 1 草稿 ≈ +7.8ms/轮</td></tr>
+        <tr><td class="num">5</td><td class="num">40.6（冷）</td><td class="num">90.6</td><td class="num">81.4</td><td>重复文本偏高，真实文本过深会回滚</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================= 根因 ================= -->
+<section id="rootcause">
+  <h2><span class="num">04</span>根因：为什么长上下文会断崖</h2>
+  <p class="lede">核心：<code>sel_group()</code> 的三个前提 <code>flash_attn &amp;&amp; fused_kv_rows &amp;&amp; fused_top_k_mask</code> 在 Pascal 上缺了第二个，于是 10 层 QSA 全部退回 dense mask。下面用 HTML 流程图说明（内容等价于 <code>docs/04-关键技术解析.md</code> §4.3–4.5）。</p>
+
+  <div class="flow">
+    <div class="flow-box">
+      <h4>Qwen4 QSA 层（10 / 41 层）</h4>
+      <ul>
+        <li>层号 3, 7, 11, …, 39；<code>compress_ratio=4</code>（kpool=4）</li>
+        <li>池化 K：<code>n_pool = n / 4</code></li>
+        <li>Indexer：4 head、dim 128，对 <code>n_pool</code> 个 pooled key 打分</li>
+        <li>每 token/组取 <b>top 512 池化块</b> → 展开为 <b>2051 cells</b>（4×512+3）</li>
+        <li>补齐到 256 列：<code>n_res = 2304</code>（decode，n_group=1）</li>
+        <li>head_dim 256，GQA ratio 16/2 = 8</li>
+      </ul>
+    </div>
+
+    <div class="flow-box gate">
+      <h4>门控 <code>sel_group()</code></h4>
+      <ul>
+        <li><span class="ok">✓</span> <code>flash_attn</code>（-fa on）</li>
+        <li><span class="verdict">✗</span> <code>fused_kv_rows</code>（Pascal 原版探测失败）</li>
+        <li><span class="ok">✓</span> <code>fused_top_k_mask</code></li>
+      </ul>
+      <div class="arrow" style="margin-top:8px">→ 三个都真：n_group = 1（decode）/ 8（prefill 512）<br>→ 任一为假：返回 0，走 dense 回退</div>
+      <div class="code" style="display:block;white-space:normal;margin-top:4px">if (!flash_attn || !fused_kv_rows || !fused_top_k_mask) return 0;</div>
+    </div>
+
+    <div class="outcomes">
+      <div class="flow-box sparse">
+        <h4><span class="ok">✓</span> 稀疏路径（补丁后）</h4>
+        <ul>
+          <li><code>sel_rows</code>（I32 行号）+ 窄 mask（2304 列/组）</li>
+          <li><code>FLASH_ATTN_EXT_ROWS</code> 只读 2051 个 cell</li>
+          <li>decode 步时 O(1)；200k prefill 325s；q8 反量化也常数化</li>
+          <li><b>48k 86.4 t/s · 200k 73.4 t/s · 480k 57.2 t/s</b></li>
+        </ul>
+      </div>
+      <div class="flow-box dense">
+        <h4><span class="verdict">✗</span> dense mask 回退（Pascal 原版）</h4>
+        <ul>
+          <li><code>ggml_top_k_mask</code>：mask 宽度 = 整条 cache <code>n_kv</code></li>
+          <li>200k × 512 tokens × 2B ≈ <b>195 MiB / 层</b>（稀疏仅 ~2.3 MiB）</li>
+          <li>注意力每 token 扫 O(n)，prefill O(n²)</li>
+          <li><b>48k 74.9 → 100k 59.1 → 200k 42.7 t/s；prefill 178 t/s</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout bad" style="margin-top:12px">
+    <b>Pascal 上的真实链路：</b><code>ggml-cuda.cu</code> 的 <code>supports_op</code> 不检查 <code>src[5]</code>（kv_rows）→ 启动时 <code>resolve_fused_ops()</code> 探测 <code>FLASH_ATTN_KV_ROWS</code> 节点落到 CPU → 打印 <code>not supported, set to disabled</code> → <code>fused_kv_rows=false</code>。
+    根因在 <code>ggml_cuda_get_best_fattn_kernel()</code> 里：<code>kv_rows</code> 仅在 <code>turing_mma_available(cc)</code> 时放行，Pascal 直接返回 <code>NONE</code>。
+    <b>修复：</b>Pascal 且满足条件（mask、DKQ=DV∈{128,256}、softcap=0、max_bias=0、K/V 同为 F16 或 Q8_0）时允许 <code>TILE</code>；<code>fattn-tile.cuh</code> 把已有的 <code>use_kv_rows</code> 间接寻址接进派发（GQA ncols2=8）。
+  </div>
+
+  <h3 style="margin:20px 0 8px;font-size:16px">同一个 q8 KV，两个答案</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>维度</th><th>稠密路径（2026-12-07，Qwen4 IQ4_XS）</th><th>稀疏路径（2026-12-24 后）</th></tr></thead>
+      <tbody>
+        <tr><td>每 token 注意力读取</td><td>整条 cache，O(n)；q8 反量化量 ∝ n</td><td>2304 个 cell，常数；q8 反量化量常数</td></tr>
+        <tr><td>q8_0 vs f16 长上下文</td><td class="verdict">14K：39.84 vs 51.45（-23%）；25K：33.05 vs 50.08（-34%）</td><td class="ok">48k：768.1 vs 784.6（-2%）；decode 86.38 vs 86.65（-0.3%）</td></tr>
+        <tr><td>短上下文</td><td>55.28 vs 54.23（q8 还略快）</td><td class="ok">94.26 vs 94.69（-0.5%，噪声级）</td></tr>
+        <tr><td>结论</td><td>“必须 f16 KV，上限 248K”</td><td>“q8 几乎免费，上下文 512K”</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout" style="margin-top:10px">
+    <b>正确性怎么保证：</b>加 <code>LLAMA_KV_ROWS_DISABLE=1</code> 可强制退回 dense 参考路径；8k 与 48k needle（秘密码 7391）两条路径都答对；greedy chat 前缀一致；logprob 最大差约 1e-3～6e-2 nat（浮点累加顺序 + q8 舍入），语义一致。日志无 kv_rows 警告、无 CUDA error。
+  </div>
+</section>
+
+<!-- ================= 改动清单 ================= -->
+<section id="changes">
+  <h2><span class="num">05</span>改动清单：5 个文件，101+ / 26-</h2>
+  <p class="lede">全部改动都在 <code>ggml/src/ggml-cuda/</code>，不触碰模型图、量化格式、服务层。补丁见 <code>patches/p40-b13681-tuning.patch</code>。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>文件</th><th>做了什么</th><th>收益</th><th>风险</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><code>fattn.cu</code></td><td><code>ggml_cuda_get_best_fattn_kernel()</code>：非 Turing + kv_rows 时允许 TILE（条件：mask、DKQ=DV∈{128,256}、softcap=0、max_bias=0、F16 或 Q8_0 且 tile_can_use_quant）；Turing+ 逻辑保留</td><td><b>长上下文 +58%～+246%；解锁 q8 KV + 512K</b></td><td><span class="pill a">中</span></td></tr>
+        <tr><td>2</td><td><code>fattn-tile.cuh</code></td><td>iter_KQ / iter 模板加 <code>use_kv_rows</code>；3 处调用同步；K/V indirection 加 <code>|| use_kv_rows</code>；<code>launch_fattn_tile_switch_ncols2</code> 新增非 indexed-bias 的 kv_rows 分支（ncols2=8/4/2/1）</td><td>同上；复用已有 <code>KV_indirection</code>/<code>scan_mask</code>/<code>n_kv_cols</code></td><td><span class="pill a">中</span></td></tr>
+        <tr><td>3</td><td><code>ggml-cuda.cu</code></td><td>CUDA graph 阈值：<code>cc &lt; VOLTA</code> → <code>cc &lt; DP4A</code>（P40 cc=610 启用）</td><td>+0.5 t/s；graph 复用 400+、0 realloc</td><td><span class="pill g">低</span></td></tr>
+        <tr><td>4</td><td><code>mmvf.cu</code></td><td>Pascal BF16 matvec <code>max_block_size 256→128</code></td><td>+0.2 t/s</td><td><span class="pill g">低</span></td></tr>
+        <tr><td>5</td><td><code>mmvq.cu</code></td><td>(a) MoE 内核行/块重映射（编译期分支）+ <code>rows_per_block 2→4</code>；(b) Pascal dense 参数：ncols=1 五种类型 rpb=2，Q6_K ncols 2..8 rpb=4，nwarps ncols≤4→1</td><td>+2～3 t/s；+0.8～1 t/s</td><td><span class="pill g">低</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 6px;font-size:15px">尝试过但无效 / 更慢（全部已回退，数字来自记录）</h3>
+    <div class="chips-list">
+      <span class="fail">Q8_0 dense rpb 2→1 · 93.11 vs 93.32</span>
+      <span class="fail">Q8_0 dense nwarps=2 · 92.51 vs 93.32</span>
+      <span class="fail">非 Q8_0 dense 全 rpb=4 · -1.5 t/s</span>
+      <span class="fail">Q6_K ncols=1 nwarps=2 / rpb=4 · -0.1</span>
+      <span class="fail">MoE unroll 2 · 94.47 vs 94.97</span>
+      <span class="fail">MoE 运行期双路径 · 92.68（-2.3，寄存器）</span>
+      <span class="fail">Pascal MMVQ group · 中性</span>
+      <span class="fail">Pascal should_fuse_mul_mat_vec_q · -4%</span>
+      <span class="fail">rms_norm convert_scratch · 零命中</span>
+      <span class="fail">GDN cols_per_warp=2 · 93.84（-1.4）</span>
+      <span class="fail">GDN num_warps=8 · 超 launch_bounds 崩溃</span>
+      <span class="fail">MoE 两路显式展开 · 93.05（-2.5）</span>
+      <span class="fail">indexer n_batch=4 走 tile · 48k 87.0 vs 86.4（噪声）</span>
+      <span class="fail">indexer 一次载 4 head · 48k 86.2 无变化</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 反思 ================= -->
+<section id="lessons">
+  <h2><span class="num">06</span>反思：做对了什么、哪里走了弯路</h2>
+  <p class="lede">完整版见 <code>docs/06-反思与教训.md</code>（含 16 条假设检验台账与“如果重来怎么排”）。</p>
+  <div class="lesson-grid">
+    <div class="card lesson">
+      <h3><span class="ok">✓</span> 做对了</h3>
+      <ul>
+        <li><b>约束当筛子</b>：不改量化/不增显存/质量零变化，直接排除掉一堆破坏性方案。</li>
+        <li><b>先剖面再动手</b>：nsys 纠正了“算力/带宽受限”的直觉，发现是 2400 kernel/轮的延迟受限。</li>
+        <li><b>找到静默回退</b>：修 <code>kv_rows</code> 比在 dense 路径上微调高一个数量级（+246% vs +4%）。</li>
+        <li><b>敢推翻旧结论</b>：主动重测 q8 KV，把上下文从 248K 提到 512K。</li>
+        <li><b>改动小、可回退、三层验证</b>：5 文件补丁，开关对照 + needle + logprob。</li>
+      </ul>
+    </div>
+    <div class="card lesson">
+      <h3><span class="verdict">✗</span> 弯路与失误</h3>
+      <ul>
+        <li><b>把 <code>kv_rows not supported</code> 当“无害”</b>：升级当天日志就有，但只测了短上下文；长上下文断崖被掩盖了 12 小时。</li>
+        <li><b>先做短上下文微调、后测长上下文</b>：+4.1% 做了整个下午，+246% 的问题晚上才撞上。排序应按用户场景杠杆，而不是手头工具。</li>
+        <li><b>条件结论写成普遍结论</b>：“q8 KV 慢 29–51%”只在 dense 路径成立，差点阻止 512K 方案。</li>
+        <li><b>“更多并行度=更快”的直觉</b>：加 warp/rpb/unroll 多次变慢（寄存器/occupancy）。</li>
+        <li><b>测量小坑</b>：不同脚本/prompt 的 decode 不可横比（MTP 接受率不同）；首轮冷启动、温度 89°C 都会骗人。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:12px">
+    <b>如果重来：</b>Day 0 建立短/48k/100k/200k 全场景基线并 grep 启动日志所有 <code>not supported</code>；Day 1 追 <code>resolve_fused_ops</code> → 修 <code>kv_rows</code> + 切 q8 + 512K；Day 3 再做短上下文执行层调优；Day 4 评估止损。
+    另外：升级引擎或修复路径后，把旧性能结论列入“待重测”清单，并给每条结论标注前提（版本/模型/KV 类型/路径/负载）。
+  </div>
+</section>
+
+<!-- ================= 未来 ================= -->
+<section id="future">
+  <h2><span class="num">07</span>未来还能优化什么？</h2>
+  <p class="lede">基于 48k 单步剖面（wall ~47ms，kernel ~37ms；固定大头 matvec+MoE ~20ms；可变只有 QSA 索引链路，480k 约 28ms/step）。完整分析见 <code>docs/07-未来方向与预期.md</code>。</p>
+
+  <div class="proj">
+    <div class="p"><div class="t">短上下文（做 A：producer 融合）</div><div class="n">94 → 99–100 t/s</div><div class="d">+5～6%；545 个 quantize/步 + ~1ms 间隔</div></div>
+    <div class="p"><div class="t">200k（B5 + A + B1 + B3）</div><div class="n">73 → 79–82 t/s</div><div class="d">+8～12%</div></div>
+    <div class="p"><div class="t">480k（B5 + A + B1 + B3）</div><div class="n">57 → 66–72 t/s</div><div class="d">+15～26%；更乐观 70+</div></div>
+  </div>
+
+  <div class="table-wrap" style="margin-top:12px">
+    <table class="future">
+      <thead><tr><th>优先</th><th>方向</th><th>做法</th><th class="num">短上下文</th><th class="num">200k</th><th class="num">480k</th><th>工作量 / 风险</th><th>零质量变化</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><b>改善散热/风道</b>（非代码）</td><td>89°C 降频损失 8–13%；早期实测满速 vs BIOS 默认同温 +10% / +215MHz；箱温降到 ~45°C 可 250W 不降频</td><td class="num">+8–13%</td><td class="num">+8–13%</td><td class="num">+8–13%</td><td>物理改造 / 低</td><td>✅</td></tr>
+        <tr><td>2</td><td><b>B5 · 长上下文 MTP indexer 用 tile</b></td><td>48k 的 pooled K ~3MB 被 L2 缓存所以无效；480k ~30MB 不缓存，K 读 1 次 vs 4 次</td><td class="num">~0</td><td class="num">+2–4%</td><td class="num">+5–8%</td><td>0.5 天 / 低</td><td>✅</td></tr>
+        <tr><td>3</td><td><b>A · producer 侧融合 q8_1</b></td><td>DSV4_HC_PRE / MUL→RESHAPE / UNARY / GLU / SCALE 写结果时顺手写 q8_1 scratch，跳过 quantize_q8_1</td><td class="num">+5–6%</td><td class="num">+5%</td><td class="num">+3–4%</td><td>1–2 天 / 中</td><td>✅（同一量化函数前移）</td></tr>
+        <tr><td>4</td><td><b>B1 · 去掉 gather_pooled 拷贝</b></td><td>让 indexer 直接按索引读 kpool，省 <code>k_get_rows</code>（0.83ms@48k，线性增长）</td><td class="num">+1.5–2%</td><td class="num">+6–7%</td><td class="num">+10–12%</td><td>1–2 天 / 中</td><td>✅</td></tr>
+        <tr><td>5</td><td><b>B3 · top-k 精确优化</b></td><td>radix/阈值/两阶段筛选，保持 top-k 集合精确（0.70ms@48k → ~7ms@480k）</td><td class="num">~0</td><td class="num">+1–2%</td><td class="num">+2–4%</td><td>1 天 / 中</td><td>✅（精确实现）</td></tr>
+        <tr><td>6</td><td><b>F · 真实负载测 MTP n=4/5</b></td><td>只要接受率稳定 &gt;0.85 且长上下文为主；改参数即可</td><td class="num">±</td><td class="num">+0–5%</td><td class="num">未知</td><td>0.1 天 / 低</td><td>⚠️ 仅解码策略</td></tr>
+        <tr><td>7</td><td><b>C · `-ub 1024`</b></td><td>长文一次性读入换 prefill：早期他模型 +6–13% prefill、decode -2.4%；需重测且看显存余量</td><td class="num">0</td><td class="num">prefill +6–13%</td><td class="num">同左</td><td>0.1 天 / 中（显存）</td><td>✅</td></tr>
+        <tr><td>8</td><td><b>B2 · indexer 量化点积（dp4a）</b></td><td>pooled K / q_idx 用 q8 点积；P40 dp4a ≈ 4× FP32</td><td class="num">+1–2%</td><td class="num">+4–6%</td><td class="num">+7–13%</td><td>2–3 天 / <b>高</b></td><td><span class="pill r">❌ 会变</span></td></tr>
+        <tr><td>9</td><td><b>B4 · 合并 10 层 indexer</b></td><td>跨层批处理 / 减 launch</td><td class="num">+1–3%</td><td class="num">0–2%</td><td class="num">0–2%</td><td>2–3 天 / 中高</td><td>✅</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:12px;color:var(--muted);margin:8px 0 0">注：B2 会因点积舍入改变 top-k 选择，触碰“质量零变化”，除非用户接受并配合任务级质量评测，否则不做。B1/B3/B5 的收益按 48k 剖面线性外推，未实测，是估算。</p>
+</section>
+
+<!-- ================= 口径 ================= -->
+<section id="caveats">
+  <h2><span class="num">08</span>口径与诚实声明</h2>
+  <div class="grid two">
+    <div class="card">
+      <ul style="margin:0;padding-left:18px;font-size:13.5px">
+        <li><b>长上下文 decode 偏乐观</b>：bench_long 用重复文本，MTP 接受率 100%（95/95）；真实文本 0.7–0.9，decode 会低一些。prefill 不受影响。</li>
+        <li><b>q8_0 KV 非逐 bit 等价</b>：有量化舍入；稀疏 vs 稠密浮点累加顺序不同，logprob 差 1e-3～6e-2 nat，语义一致。</li>
+        <li><b>短上下文 ±0.5 t/s 属噪声</b>：P40 满载 89–90°C 会降频 8–13%，长测后立即短测会低 ~0.7%。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <ul style="margin:0;padding-left:18px;font-size:13.5px">
+        <li><b>512K 显存余量仅 ~0.5–0.7 GiB</b>：不要再 `-np 2`，不要同时跑视觉大图/重内存任务。</li>
+        <li><b>1M 上下文不可行</b>：q8 KV 约 20 GiB，加权重 13 GiB；降到 q4 级 KV 会改质量。</li>
+        <li><b>观测口径</b>：数据来自 192.168.0.167（P40，CUDA 12.0，b13681），截至 2026-12-25 02:00；完整原始记录见 <code>docs/08-附录.md</code> 与 <code>data/*.csv</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="inner">
+    <b>项目：</b>D:\trae-project\p40-optimization-retrospective　·　<b>入口文档：</b>README.md　·　<b>明细：</b>docs/01–08　·　<b>数据：</b>data/benchmarks.csv、data/experiments.csv　·　<b>补丁：</b>patches/p40-b13681-tuning.patch<br>
+    记录整理：2026-12-25 02:10（GMT+8）。本页为静态自包含报告，无外部依赖。
+  </div>
+</footer>
+</body>
+</html>

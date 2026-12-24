@@ -15,9 +15,11 @@
 |---|---|
 | 本复盘项目（公开仓库；内网 IP 与本地 API key 已脱敏） | https://github.com/Glittering/p40-optimization-retrospective |
 | llama.cpp 优化分支（fork of `ggml-org/llama.cpp`，基于 `1d113fe07`，3 个提交 / 5 个 CUDA 文件） | https://github.com/Glittering/llama.cpp/tree/p40-pascal-cuda-tuning |
+| 上游 PR #35817（分支 `cuda-pascal-kv-rows`，只含 `fattn.cu` + `fattn-tile.cuh`，1 个提交 46+/15-） | https://github.com/ggml-org/llama.cpp/pull/35817 |
 
-- 拉取优化分支：`git fetch https://github.com/Glittering/llama.cpp.git p40-pascal-cuda-tuning:p40-pascal-cuda-tuning`
-- 或直接打补丁：`git apply patches/p40-b13681-tuning.patch`（与分支 3 个提交合计一致：`fattn/kv_rows`、`MMVQ/MoE/MMVF`、`CUDA graph`）
+- 拉取优化分支：`git fetch https://github.com/Glittering/llama.cpp.git p40-pascal-cuda-tuning:p40-pascal-cuda-tuning`（PR 分支为 `cuda-pascal-kv-rows`）
+- 或直接打补丁：`git apply patches/p40-b13681-tuning.patch`（与 fork 分支 3 个提交合计一致：`fattn/kv_rows`、`MMVQ/MoE/MMVF`、`CUDA graph`）
+- PR 范围说明：按上游 `AGENTS.md`「一个 PR 只做一个逻辑改动、新贡献者同时只开 1 个 PR」，PR 只提交核心的 `kv_rows` 支持；其余两项保留在 fork 分支（其中 CUDA graph 一项与上游已有 PR #27721 重复，未重复提交）。
 
 ---
 
@@ -145,4 +147,4 @@ p40-optimization-retrospective/
 | 工作日志 | `.workbuddy/memory/2026-10-20.md` ～ `2026-12-25.md` |
 | 长上下文脚本 | 服务器 `/tmp/bench_long.py`、本仓库 `scripts/bench_long.py` |
 
-> 文档版本：2026-12-25 01:50 整理；数据截至 2026-12-25 凌晨最后一轮实测。
+> 文档版本：2026-12-25 02:55 整理（含公开脱敏与上游 PR 链接）；数据截至 2026-12-25 凌晨最后一轮实测。

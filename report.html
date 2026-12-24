@@ -164,6 +164,10 @@
     <div class="stat"><div class="v amber">-0.5%</div><div class="k">q8_0 KV 速度代价</div><div class="s">短上下文 94.69 → 94.26 t/s</div></div>
   </div>
 
+  <p style="margin:10px 0 0;font-size:13px;line-height:1.7;color:#8a5a00;background:#fff7e6;border:1px solid #f0d9a8;border-radius:8px;padding:8px 12px">
+    ⚠️ <b>decode 口径</b>：上方卡片与下方表格的 decode 为<b>重复文本 + greedy 上限口径</b>（MTP 草稿接受率 0.98～1.00，mean len ≈ 3.9/4）。真实对话 / agent 流量（2026-12-25 复核，接受率 0.31～0.69、均值 0.55）实测 <b>45～60 t/s（≤30k 上下文）</b>，200k / 480k 外推约 50 / 39 t/s；prefill 与接受率无关，数字有效。
+  </p>
+
   <div class="grid two" style="margin-top:12px">
     <div class="card">
       <h3 style="margin:0 0 6px;font-size:15px">① 执行层调优（+4.1%，所有上下文中生效）</h3>

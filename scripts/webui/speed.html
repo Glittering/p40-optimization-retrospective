@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen4 · P40 聊天与速度</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212b; --line:#2a2f3a;
+    --text:#e6e8ee; --muted:#8b93a7; --accent:#5b9cf5; --ok:#3ddc97; --warn:#f5b85b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
+  header .sub{color:var(--muted);font-size:12px}
+  header .spacer{flex:1}
+  header a{color:var(--accent);text-decoration:none;font-size:12px}
+  header a:hover{text-decoration:underline}
+  .keybox{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .keybox input{width:150px}
+  main{flex:1;overflow-y:auto;padding:18px;min-height:0}
+  #chat{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .msg{display:flex;flex-direction:column;gap:6px}
+  .msg .role{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .msg.user .bubble{align-self:flex-end;max-width:82%;background:#28344a;border:1px solid #33415c;border-radius:12px 12px 4px 12px;padding:10px 13px;white-space:pre-wrap;word-break:break-word}
+  .msg.assistant .bubble{align-self:stretch;background:var(--panel);border:1px solid var(--line);border-radius:4px 12px 12px 12px;padding:11px 14px;white-space:pre-wrap;word-break:break-word;min-height:24px}
+  details.think{background:#12151b;border:1px dashed var(--line);border-radius:8px;padding:6px 10px;color:var(--muted);font-size:12.5px;white-space:pre-wrap}
+  details.think summary{cursor:pointer;user-select:none;color:#7f8aa3}
+  .metrics{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+  .pill{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);white-space:nowrap}
+  .pill b{color:var(--text);font-weight:600;margin-left:4px}
+  .pill.good b{color:var(--ok)}
+  .pill.warn b{color:var(--warn)}
+  #live{max-width:900px;margin:0 auto 6px;color:var(--muted);font-size:12px;min-height:18px}
+  footer{border-top:1px solid var(--line);background:var(--panel);padding:10px 18px 12px}
+  .composer{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:10px;align-items:flex-end}
+  textarea{flex:1;resize:vertical;min-height:52px;max-height:220px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;outline:none}
+  textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+  button{background:var(--accent);color:#0b1220;border:none;border-radius:10px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:400}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .opts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;color:var(--muted)}
+  .opts label{display:flex;align-items:center;gap:5px}
+  input[type=number],input[type=text],input[type=password],select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 7px;font:inherit}
+  input[type=number]{width:74px}
+  .hint{color:#6f7890;font-size:11.5px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>Qwen4 35B · P40 聊天与速度</h1>
+  <span class="sub" id="modelInfo">Qwen4-35B-A3B (IQ3_XXS) / MTP 投机解码</span>
+  <span class="spacer"></span>
+  <label class="keybox">API Key <input id="apikey" type="password" placeholder="zscd..." autocomplete="off"></label>
+  <a href="/" target="_blank" title="llama.cpp 内置完整界面">完整界面 ↗</a>
+</header>
+
+<main id="main">
+  <div id="chat"></div>
+  <div id="live"></div>
+</main>
+
+<footer>
+  <div class="composer">
+    <div class="row">
+      <textarea id="input" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+      <button id="send">发送</button>
+      <button id="stop" class="ghost" style="display:none">停止</button>
+      <button id="clear" class="ghost" title="清空当前会话">清空</button>
+    </div>
+    <div class="opts">
+      <label>最大输出 <input id="maxTok" type="number" value="1024" min="16" max="8192" step="16"></label>
+      <label>温度 <input id="temp" type="number" value="1.0" min="0" max="2" step="0.05"></label>
+      <label>top_p <input id="topp" type="number" value="0.95" min="0" max="1" step="0.01"></label>
+      <label>top_k <input id="topk" type="number" value="20" min="0" max="200" step="1"></label>
+      <span class="hint">速度口径：纯解码 = 服务端 decode 阶段；全程 = 生成 token ÷ 总墙钟（含首字/prefill）。</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const chatEl = $('chat'), mainEl = $('main'), liveEl = $('live');
+  const inputEl = $('input'), sendBtn = $('send'), stopBtn = $('stop'), clearBtn = $('clear');
+  const keyEl = $('apikey');
+
+  keyEl.value = localStorage.getItem('llama_api_key') || '';
+  keyEl.addEventListener('change', () => localStorage.setItem('llama_api_key', keyEl.value.trim()));
+  ['maxTok','temp','topp','topk'].forEach(id => {
+    const el = $(id); const k = 'llama_' + id;
+    const v = localStorage.getItem(k); if (v !== null) el.value = v;
+    el.addEventListener('change', () => localStorage.setItem(k, el.value));
+  });
+
+  let history = [];      // [{role, content}] sent to API (excludes reasoning)
+  let controller = null;
+  let busy = false;
+
+  function scrollBottom(){ mainEl.scrollTop = mainEl.scrollHeight; }
+
+  function addMsg(role, text){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + role;
+    const roleEl = document.createElement('div');
+    roleEl.className = 'role';
+    roleEl.textContent = role === 'user' ? '你' : '助手';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (role === 'user') { bubble.textContent = text; wrap.appendChild(bubble); }
+    else {
+      const think = document.createElement('details');
+      think.className = 'think'; think.style.display = 'none';
+      const sum = document.createElement('summary'); sum.textContent = '思考过程';
+      const thinkBody = document.createElement('div');
+      think.appendChild(sum); think.appendChild(thinkBody);
+      bubble.textContent = '';
+      wrap.appendChild(roleEl); wrap.appendChild(think); wrap.appendChild(bubble);
+      wrap._think = think; wrap._thinkBody = thinkBody; wrap._bubble = bubble;
+    }
+    if (role === 'user') wrap.appendChild(roleEl);
+    chatEl.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  function addMetrics(wrap){
+    const bar = document.createElement('div');
+    bar.className = 'metrics';
+    wrap.appendChild(bar);
+    return {
+      el: bar,
+      update(m){
+        const parts = [];
+        const f = (x, d=1) => Number(x).toFixed(d);
+        if (m.ttft !== undefined) parts.push(['首字', f(m.ttft,2) + ' s', '']);
+        if (m.prompt_n) parts.push(['输入', m.prompt_n + ' tok', '']);
+        if (m.prompt_per_second) parts.push(['prefill', f(m.prompt_per_second) + ' t/s', '']);
+        if (m.predicted_n) parts.push(['输出', m.predicted_n + ' tok', '']);
+        if (m.predicted_per_second) parts.push(['纯解码', f(m.predicted_per_second) + ' t/s', 'good']);
+        if (m.wall_tps) parts.push(['全程', f(m.wall_tps) + ' t/s', 'warn']);
+        if (m.total_s) parts.push(['总耗时', f(m.total_s,2) + ' s', '']);
+        if (m.accept !== undefined) parts.push(['接受率', f(m.accept*100,0) + '%', '']);
+        if (m.mean_len) parts.push(['每步出', f(m.mean_len,2) + ' tok', '']);
+        bar.innerHTML = '';
+        for (const [k,v,cls] of parts){
+          const s = document.createElement('span');
+          s.className = 'pill' + (cls ? ' ' + cls : '');
+          s.append(k);
+          const b = document.createElement('b'); b.textContent = v; s.appendChild(b);
+          bar.appendChild(s);
+        }
+      }
+    };
+  }
+
+  function setBusy(b){
+    busy = b;
+    sendBtn.disabled = b;
+    sendBtn.style.display = b ? 'none' : '';
+    stopBtn.style.display = b ? '' : 'none';
+  }
+
+  async function send(){
+    if (busy) return;
+    const text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = '';
+    addMsg('user', text);
+    history.push({ role: 'user', content: text });
+
+    const wrap = addMsg('assistant', '');
+    const metrics = addMetrics(wrap);
+    const bubble = wrap._bubble;
+    const think = wrap._think;
+    const thinkBody = wrap._thinkBody;
+
+    let content = '', reasoning = '';
+    let timings = null, ttft = null;
+    const t0 = performance.now();
+    const tStartWall = Date.now();
+    let lastLive = 0;
+
+    controller = new AbortController();
+    setBusy(true);
+    liveEl.textContent = '等待首字…';
+
+    const body = {
+      messages: history.slice(),
+      stream: true,
+      timings_per_token: true,
+      max_tokens: parseInt($('maxTok').value || '1024', 10),
+      temperature: parseFloat($('temp').value || '1.0'),
+      top_p: parseFloat($('topp').value || '0.95'),
+      top_k: parseInt($('topk').value || '20', 10),
+      stream_options: { include_usage: true }
+    };
+
+    function renderLive(){
+      const now = performance.now();
+      const wall = (now - t0) / 1000;
+      const st = timings || {};
+      const outN = st.predicted_n || countDeltas;
+      const wallTps = wall > 0.05 ? outN / wall : 0;
+      const decTps = st.predicted_per_second || 0;
+      let s = '生成中… ' + outN + ' tok · 全程 ' + wallTps.toFixed(1) + ' t/s';
+      if (ttft !== null) s += ' · 首字 ' + (ttft / 1000).toFixed(2) + ' s';
+      if (decTps) s += ' · 纯解码 ' + decTps.toFixed(1) + ' t/s';
+      if (st.draft_n) s += ' · 接受率 ' + (100 * st.draft_n_accepted / st.draft_n).toFixed(0) + '%';
+      liveEl.textContent = s;
+    }
+
+    let countDeltas = 0;
+    function updateMetrics(done){
+      const now = performance.now();
+      const wall = (now - t0) / 1000;
+      const st = timings || {};
+      const outN = st.predicted_n || countDeltas;
+      const m = {
+        ttft: ttft === null ? undefined : ttft / 1000,
+        prompt_n: st.prompt_n,
+        prompt_per_second: st.prompt_per_second,
+        predicted_n: outN,
+        predicted_per_second: st.predicted_per_second,
+        wall_tps: (done && wall > 0 && outN) ? outN / wall : undefined,
+        total_s: done ? wall : undefined,
+        accept: st.draft_n ? st.draft_n_accepted / st.draft_n : undefined,
+        mean_len: (st.draft_n && st.predicted_n) ? st.predicted_n / Math.max(1, st.predicted_n - st.draft_n_accepted) : undefined
+      };
+      metrics.update(m);
+    }
+
+    function applyTimings(st, arrivalTime){
+      if (!st) return;
+      timings = st;
+      if (ttft === null && (st.predicted_n > 0)) ttft = arrivalTime - t0;
+    }
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      const key = keyEl.value.trim();
+      if (key) headers['Authorization'] = 'Bearer ' + key;
+
+      const resp = await fetch('/v1/chat/completions', {
+        method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal
+      });
+      if (!resp.ok){
+        const t = await resp.text();
+        throw new Error('HTTP ' + resp.status + ': ' + t.slice(0, 300));
+      }
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      let finished = false;
+
+      while (!finished){
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf('\n')) >= 0){
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if (data === '[DONE]'){ finished = true; break; }
+          let j;
+          try { j = JSON.parse(data); } catch (e) { continue; }
+          const now = performance.now();
+          if (j.timings) applyTimings(j.timings, now);
+          const ch = j.choices && j.choices[0];
+          if (ch && ch.delta){
+            const rc = ch.delta.reasoning_content;
+            const cc = ch.delta.content;
+            if (typeof rc === 'string' && rc.length){
+              reasoning += rc; countDeltas += 0;
+              think.style.display = '';
+              thinkBody.textContent = reasoning;
+              if (ttft === null) ttft = now - t0;
+            }
+            if (typeof cc === 'string' && cc.length){
+              content += cc; countDeltas += 1;
+              if (ttft === null) ttft = now - t0;
+              bubble.textContent = content;
+            }
+            scrollBottom();
+          }
+          if (now - lastLive > 150){ lastLive = now; renderLive(); }
+        }
+      }
+
+      // stream ended; if reasoning only, keep it visible
+      if (!content && reasoning){ bubble.textContent = '（只有思考内容，未生成正文）'; }
+      history.push({ role: 'assistant', content: content || '' });
+      updateMetrics(true);
+      const wall = (performance.now() - t0) / 1000;
+      const st = timings || {};
+      const outN = st.predicted_n || countDeltas;
+      liveEl.textContent = '完成：输出 ' + outN + ' tok，总耗时 ' + wall.toFixed(2) + ' s，' +
+        '纯解码 ' + (st.predicted_per_second ? st.predicted_per_second.toFixed(1) : '-') + ' t/s，' +
+        '全程 ' + (wall > 0 ? (outN / wall).toFixed(1) : '-') + ' t/s';
+    } catch (err){
+      if (err && err.name === 'AbortError'){
+        bubble.textContent = (content || '') + '\n[已停止]';
+        if (content) history.push({ role: 'assistant', content });
+        liveEl.textContent = '已停止生成';
+        updateMetrics(true);
+      } else {
+        const msg = String(err && err.message || err);
+        bubble.textContent = '请求失败：' + msg;
+        if (msg.indexOf('401') >= 0 || msg.indexOf('403') >= 0) bubble.textContent += '（请检查右上角 API Key）';
+        liveEl.textContent = '出错';
+        // remove the failed assistant turn and the last user turn from history
+        if (history.length && history[history.length - 1].role === 'user') history.pop();
+      }
+    } finally {
+      controller = null;
+      setBusy(false);
+    }
+  }
+
+  sendBtn.addEventListener('click', send);
+  stopBtn.addEventListener('click', () => { if (controller) controller.abort(); });
+  clearBtn.addEventListener('click', () => {
+    if (busy) return;
+    history = []; chatEl.innerHTML = ''; liveEl.textContent = '';
+  });
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); }
+  });
+
+  const propsHeaders = {};
+  if (keyEl.value.trim()) propsHeaders['Authorization'] = 'Bearer ' + keyEl.value.trim();
+  fetch('/props', { headers: propsHeaders }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && j.model_path){
+      const p = j.model_path.split('/').pop();
+      $('modelInfo').textContent = p + ' · ctx ' + (j.default_generation_settings && j.default_generation_settings.n_ctx || '');
+    }
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
